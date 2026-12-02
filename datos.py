@@ -4,7 +4,7 @@ Uso:
     python datos.py
 
 Falla sin escribir nada si hay nulos, fechas repetidas, días que faltan o
-valores imposibles, para que el workflow semanal no reentrene con datos malos.
+valores imposibles, para que el workflow diario no reentrene con datos malos.
 """
 from pathlib import Path
 

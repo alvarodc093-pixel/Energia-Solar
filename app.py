@@ -107,9 +107,10 @@ with pred_tab:
     hoy = pd.Timestamp.now(tz="Europe/Madrid").date()
     if objetivo < hoy:
         dias = (hoy - objetivo).days
-        st.warning(f"Los datos de REE del repositorio llegan hasta el {ultimo.fecha:%d/%m/%Y}, así que esta "
-                   f"predicción es para un día que ya pasó (hace {dias} {'día' if dias == 1 else 'días'}). "
-                   "Se pondrá al día con la próxima actualización automática.", icon=":material/history:")
+        st.info(f"REE publica la producción diaria con unos días de retraso: el último dato es del "
+                f"{ultimo.fecha:%d/%m/%Y}, así que esta predicción es para un día que ya pasó (hace {dias} "
+                f"{'día' if dias == 1 else 'días'}). Los datos se actualizan solos cada día.",
+                icon=":material/history:")
     prevista = meteo_prevista().get(str(objetivo))
     if prevista:
         st.caption("La meteo viene de la previsión de Open-Meteo para Madrid; puedes cambiarla.")
@@ -117,13 +118,15 @@ with pred_tab:
         st.caption("No hay previsión de Open-Meteo para ese día: introduce la meteo a mano.")
     rad0, temp0 = prevista or (18.0, 18.0)
     col_a, col_b = st.columns(2)
-    radiacion = col_a.number_input("Radiación (MJ/m²)", 0.0, 35.0, float(round(rad0, 2)))
-    temp = col_b.number_input("Temperatura media en Madrid (°C)", -10.0, 45.0, float(round(temp0, 1)))
+    # Se acota el valor inicial: si la previsión se saliera del rango, number_input fallaría.
+    radiacion = col_a.number_input("Radiación (MJ/m²)", 0.0, 35.0, min(max(round(float(rad0), 2), 0.0), 35.0))
+    temp = col_b.number_input("Temperatura media en Madrid (°C)", -10.0, 45.0,
+                              min(max(round(float(temp0), 1), -10.0), 45.0))
 
     yhat = float(model.predict(fila_siguiente(df, radiacion, temp))[0])
     rmse = m1["RMSE"]
     st.metric("Producción estimada", f"{yhat:.1f} GWh", border=True)
-    st.caption(f"Con el error típico del modelo, entre {yhat - rmse:.1f} y {yhat + rmse:.1f} GWh. "
+    st.caption(f"Con el error típico del modelo, entre {max(yhat - rmse, 0):.1f} y {yhat + rmse:.1f} GWh. "
                "Los retardos salen de los últimos 30 días reales de REE.")
     st.line_chart(df.tail(60), x="fecha", y="solar_gwh", x_label="Fecha", y_label="Solar (GWh)")
 

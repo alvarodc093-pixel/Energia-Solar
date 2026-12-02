@@ -2,7 +2,7 @@
 
 **Cuánta energía solar fotovoltaica producirá España mañana, con datos reales de REE y Open-Meteo.**
 
-[![Demo](https://img.shields.io/badge/Demo-en%20vivo-2ea44f?style=flat-square)](https://solar-espana.vercel.app) [![CI](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/ci.yml) [![Datos diarios](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/actualizar_datos.yml/badge.svg)](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/actualizar_datos.yml) ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white) ![scikit--learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?style=flat-square&logo=scikitlearn&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
+[![Demo](https://img.shields.io/badge/Demo-en%20vivo-2ea44f?style=flat-square)](https://solar-espana.vercel.app) [![CI](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/ci.yml) [![Datos diarios](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/actualizar_datos.yml/badge.svg)](https://github.com/alvarodc093-pixel/Energia-Solar/actions/workflows/actualizar_datos.yml) ![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white) ![scikit--learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?style=flat-square&logo=scikitlearn&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
 
 ![Predicción del día siguiente](docs/img/prediccion.png)
 
@@ -23,7 +23,7 @@
 ├── descargar_datos.py          # baja los datos de REE y Open-Meteo hasta ayer
 ├── datos.py                    # revisa la calidad y deja los datos limpios
 ├── entrenar_modelo.py          # entrena el M1 y lo guarda en models/modelo_solar.pkl
-├── tests/                      # tests de las variables y de la descarga
+├── tests/                      # tests de las variables, la descarga, el entrenamiento y la app
 ├── index.html                  # demo web (stlite)
 ├── .github/workflows/          # tests en cada push y actualización diaria de datos
 └── data/
@@ -39,7 +39,7 @@
 - `solar_espana_clean.csv`: añade `dow`, `month`, `dayofmonth`, `dayofyear`, `year` y `weekend` a partir de la fecha.
 - **Variables del modelo de la app** ([features.py](features.py)): meteorología del día, día de la semana, estacionalidad con `dayofyear_sin/cos`, una tendencia continua en años, retardos de la producción (`lag1/2/3/7`, `roll7`, `roll30`) y `rad_x_ratio30`, la radiación del día multiplicada por los GWh por MJ/m² de los 30 días anteriores, que recoge el aumento de potencia instalada. No se usan `month`, `dayofmonth`, `dayofyear` ni `year` como números: en un modelo lineal son casi colineales y hacían saltar la predicción en cada cambio de mes y de año. Los retardos se calculan con `shift(1)` para no usar información del futuro, y los tests comprueban eso y que la serie no tenga días sueltos.
 - **Partición por fecha:** el test son los últimos 365 días, que el modelo no ve al entrenar.
-- **Actualización automática:** cada día un workflow de GitHub Actions descarga los datos nuevos, los valida (si hay huecos, nulos o valores imposibles se para sin guardar nada), reentrena el modelo y pasa los tests. REE revisa sus datos de los últimos días, así que un valor reciente puede cambiar ligeramente en la siguiente descarga.
+- **Actualización automática:** cada día un workflow de GitHub Actions descarga los datos nuevos, los valida (si hay huecos, nulos, valores imposibles o la descarga trae menos días de los que ya había, se para sin guardar nada), reentrena el modelo y pasa los tests, incluido uno que arranca la app. REE revisa sus datos de los últimos días, así que un valor reciente puede cambiar ligeramente en la siguiente descarga.
 
 Fuentes: [REE](https://apidatos.ree.es/es/datos/generacion/estructura-generacion) y [Open-Meteo](https://open-meteo.com) (histórico y previsión para Madrid, 40,41 / -3,70).
 
@@ -69,7 +69,7 @@ El [notebook](proyecto_solar.ipynb) analiza del 01/01/2023 al 27/09/2026 (1.366 
 | M5 RF sin meteo | 24,98 | 0,812 | 80,5 |
 | B2 media mensual | 48,70 | 0,336 | 68,9 |
 
-El detalle (RMSE y % de días con error menor del 10 % y del 20 %) está en `data/resultados_modelos.csv`. La tabla es la del notebook, con las variables originales. El modelo de la app usa las variables nuevas descritas arriba: sobre el mismo periodo de test baja el MAE de 16,54 a 15,57 GWh (WAPE 9,7 %), y reentrenado con datos hasta el 08/11/2026 da un MAE de 15,68 GWh en su último año, frente a 22,32 de la persistencia.
+El detalle (RMSE y % de días con error menor del 10 % y del 20 %) está en `data/resultados_modelos.csv`. La tabla es la del notebook, con las variables originales. El modelo de la app usa las variables nuevas descritas arriba: sobre el mismo periodo de test baja el MAE de 16,54 a 15,57 GWh (WAPE 9,7 %). Como se reentrena cada día, la app muestra el error del modelo actual en su último año de datos (unos 15-16 GWh, frente a unos 22 de la persistencia).
 
 ## Conclusiones
 
@@ -82,6 +82,7 @@ El detalle (RMSE y % de días con error menor del 10 % y del 20 %) está en `dat
 
 - En el test se usa la meteorología observada como si fuera una previsión perfecta. La app usa la previsión real, que añade algo de error.
 - La meteorología es la de Madrid, que no representa a toda España.
+- REE publica la producción diaria con unos 5-6 días de retraso, así que la app predice el día siguiente al último dato publicado, que normalmente ya ha pasado.
 - La potencia instalada crece cada año, así que el modelo necesita reentrenarse a menudo (por eso se reentrena cada día).
 - El modelo da un único valor. El siguiente paso sería dar intervalos de predicción.
 
@@ -113,7 +114,7 @@ jupyter nbconvert --to notebook --execute proyecto_solar.ipynb --output proyecto
 
 ## English summary
 
-Daily forecast of Spain's solar photovoltaic output for the next day, using REE generation data and Open-Meteo weather data. Five models are compared against three baselines on the last 365 days, which are held out by date. The best one, a linear model with weather features, reaches 84.5 % accuracy (MAE of 16.5 GWh, R² 0.92). Weather adds almost 3 points, and tree models fall behind because installed capacity keeps growing. Data and model refresh every week through GitHub Actions, and the Streamlit app predicts the next day with the real weather forecast.
+Daily forecast of Spain's solar photovoltaic output for the next day, using REE generation data and Open-Meteo weather data. Five models are compared against three baselines on the last 365 days, which are held out by date. The best one, a linear model with weather features, reaches 84.5 % accuracy (MAE of 16.5 GWh, R² 0.92). Weather adds almost 3 points, and tree models fall behind because installed capacity keeps growing. Data and model refresh every day through GitHub Actions, and the Streamlit app predicts the next day with the real weather forecast.
 
 ## Autor
 

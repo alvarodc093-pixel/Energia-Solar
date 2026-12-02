@@ -12,7 +12,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: pip install pandas numpy scikit-learn joblib requests pytest
+      # requirements.txt como restricciones: mismas versiones que en local sin instalar Jupyter.
+      - run: pip install -c requirements.txt pandas numpy scikit-learn joblib requests pytest streamlit
       - name: Tests
         run: pytest -q
       - name: El modelo se reentrena y da un error razonable
