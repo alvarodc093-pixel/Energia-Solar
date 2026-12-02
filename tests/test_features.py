@@ -4,8 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from descargar_datos import tramos_anuales
+from descargar_datos import no_retrocede, tramos_anuales
 from datos import validar
+from entrenar_modelo import entrenar
 from features import FEAT_FULL, calendario, fila_siguiente, metricas, preparar, separar
 
 
@@ -92,3 +93,29 @@ def test_validar_rechaza_datos_malos(serie, estropear, problema):
 def test_tramos_anuales():
     tramos = list(tramos_anuales(date(2023, 6, 1), date(2025, 2, 3)))
     assert tramos == [("2023-06-01", "2023-12-31"), ("2024-01-01", "2024-12-31"), ("2025-01-01", "2025-02-03")]
+
+
+def test_no_retrocede(serie, tmp_path):
+    guardado = tmp_path / "solar.csv"
+    serie.to_csv(guardado, index=False)
+    hasta = serie.fecha.max().date()
+    no_retrocede(serie, guardado, hasta)  # lo mismo: bien
+    with pytest.raises(ValueError, match="menos que lo guardado"):
+        no_retrocede(serie.iloc[:-3], guardado, hasta)  # la API devuelve menos días
+    with pytest.raises(ValueError, match="menos que lo guardado"):
+        no_retrocede(serie.iloc[5:], guardado, hasta)  # falta el principio
+    no_retrocede(serie.iloc[:-3], guardado, serie.fecha.iloc[-4].date())  # --hasta anterior a propósito
+
+
+def test_entrenar_guarda_lo_que_usa_la_app():
+    fechas = pd.date_range("2023-01-01", periods=1000, freq="D")
+    rng = np.random.default_rng(0)
+    rad = 17 + 8 * np.sin(2 * np.pi * fechas.dayofyear / 365.25) + rng.normal(0, 2, len(fechas))
+    df = pd.DataFrame({"fecha": fechas, "solar_gwh": 7 * rad + rng.normal(0, 5, len(fechas)),
+                       "radiacion_MJm2": rad, "temp_media_Madrid": 15.0})
+    bundle = entrenar(df)
+    assert bundle["features"] == FEAT_FULL
+    assert bundle["test_hasta"] == "2025-09-26"
+    assert pd.Timestamp(bundle["test_hasta"]) - pd.Timestamp(bundle["test_desde"]) == pd.Timedelta(days=364)
+    assert bundle["metricas"]["MAE"] < 10
+    assert bundle["model"].predict(fila_siguiente(df, 20.0, 15.0)).shape == (1,)

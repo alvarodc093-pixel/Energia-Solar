@@ -66,6 +66,19 @@ def tramos_anuales(inicio: date, fin: date):
         yield desde.isoformat(), hasta.isoformat()
 
 
+def no_retrocede(nuevo: pd.DataFrame, archivo: Path, hasta: date) -> None:
+    """Si una API devuelve menos días que los que ya hay guardados (un corte o una
+    respuesta incompleta), se para antes de perder datos que ya se tenían. Pedir
+    a propósito un `--hasta` anterior sí está permitido."""
+    if not archivo.exists():
+        return
+    antes = pd.read_csv(archivo, parse_dates=["fecha"]).fecha
+    limite = min(antes.max(), pd.Timestamp(hasta))
+    if nuevo.fecha.min() > antes.min() or nuevo.fecha.max() < limite:
+        raise ValueError(f"La descarga cubre del {nuevo.fecha.min().date()} al {nuevo.fecha.max().date()}, "
+                         f"menos que lo guardado ({antes.min().date()} a {antes.max().date()})")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--hasta", type=date.fromisoformat, default=date.today() - timedelta(days=1))
@@ -80,6 +93,10 @@ def main() -> None:
     # El archivo de Open-Meteo va unos días por detrás: los días sin meteo se quedan fuera.
     df = (pd.merge(solar, met, on="fecha", how="inner")
           .dropna().drop_duplicates("fecha").sort_values("fecha"))
+    try:
+        no_retrocede(df, OUT, args.hasta)
+    except ValueError as exc:
+        raise SystemExit(f"{exc}. No se sobrescribe {OUT.name}.") from exc
     OUT.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT, index=False)
     print(f"Guardado {OUT}: {len(df)} días, del {df.fecha.min().date()} al {df.fecha.max().date()}")
