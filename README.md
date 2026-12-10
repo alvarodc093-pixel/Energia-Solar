@@ -1,4 +1,4 @@
-# Solar España — previsión de producción fotovoltaica
+# Solar España: previsión de producción fotovoltaica
 
 **Cuánta energía solar fotovoltaica producirá España mañana, con datos reales de REE y Open-Meteo.**
 
@@ -6,7 +6,7 @@
 
 ![Predicción del día siguiente](docs/img/prediccion.png)
 
-## En resumen
+## Resumen
 
 - **Problema:** quien gestiona la red eléctrica necesita saber cuánta solar habrá mañana para planificar la reserva.
 - **Datos:** producción solar diaria de REE desde 2023 y radiación y temperatura de Open-Meteo; se actualizan solos cada día.
